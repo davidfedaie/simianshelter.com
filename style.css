@@ -1,0 +1,90 @@
+:root {
+  --ink: #0a0a0a;
+  --paper: #ffffff;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  height: 100%;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+body { background: var(--paper); }
+
+main {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 6vw 8vh;
+  text-align: center;
+}
+
+/* A vessel holds the fallback image; vessels.js lays a liquid canvas over it. */
+.vessel {
+  position: relative;
+  line-height: 0;
+  will-change: transform;
+}
+.vessel img, .vessel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vessel canvas {
+  position: absolute;
+  inset: 0;
+}
+.vessel.live img { visibility: hidden; }
+
+.monkey {
+  height: min(50vh, 66vw);
+  aspect-ratio: 982 / 1024;
+}
+.monkey > * {
+  animation: rise 2.2s 0.4s ease-out both;
+}
+
+.wordmark {
+  width: min(600px, 84vw);
+  aspect-ratio: 1600 / 181;
+  margin-top: 3.4vh;
+}
+.wordmark > * { animation: rise 2s 1.4s ease-out both; }
+
+.tagline {
+  margin-top: 3.2vh;
+  font-family: "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif;
+  font-weight: 400;
+  font-size: clamp(0.66rem, 1.05vw, 0.8rem);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ink);
+  animation: rise 2s 2.4s ease-out both;
+}
+
+footer {
+  position: fixed;
+  bottom: 2.2vh;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif;
+  font-size: 0.6rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(10, 10, 10, 0.4);
+  pointer-events: none;
+  animation: rise 2s 3.2s ease-out both;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vessel > *, .tagline, footer { animation: none; }
+}
