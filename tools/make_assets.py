@@ -8,7 +8,7 @@ Writes into assets/:
                                     B = distance from the vessel wall (0..1); padded to 1024x1024
   wordmark_vessel.png               R = letter ink, G = letter ink, B = distance from the stroke edge;
                                     padded to 2048x256
-  favicon.png, og.png
+  favicon-32.png, favicon-192.png, apple-touch-icon.png, og.png; ../favicon.ico (16, 32, 48)
 Needs Pillow, NumPy and SciPy.
 """
 import sys
@@ -98,14 +98,58 @@ w_dist = resize(np.clip(word_dist / 10.0, 0, 1), w_ink.shape[::-1])
 save_ink(w_ink, OUT / 'wordmark.png')
 save_vessel([w_ink, w_ink, w_dist], (2048, 256), OUT / 'wordmark_vessel.png')
 
-# Favicon: the monkey on a white disc.
+# Favicon: a black silhouette of the monkey's head on transparent, with a thin white edge
+# so it still shows on dark tabs. Line detail turns to mush at tab size; the shape does not.
+def head_silhouette(ink, fill):
+    H, W = ink.shape
+    solid = ink > 0.25
+    sil = ndi.binary_dilation(solid, iterations=16)
+    sil = ndi.binary_fill_holes(sil | (fill > 0.5))
+    sil = ndi.binary_erosion(sil, iterations=12)
+    yy, xx = np.mgrid[:H, :W]
+    sil &= yy < 760                                   # drop the neck sketch below the chin
+    lab, n = ndi.label(sil)
+    sil = lab == (np.argmax(ndi.sum(sil, lab, range(1, n + 1))) + 1)
+    sil = ndi.binary_fill_holes(ndi.binary_opening(sil, iterations=6))
+    sil &= yy < 760 - np.clip(xx - 260, 0, None) * 0.1  # follow the jaw up toward the right ear
+    sil = ndi.binary_opening(sil, iterations=4)
+    ys, xs = np.where(sil)                              # centre it in a square
+    s = int(max(ys.max() - ys.min(), xs.max() - xs.min()) * 1.06)
+    cy, cx = (ys.min() + ys.max()) // 2, (xs.min() + xs.max()) // 2
+    out = np.zeros((s, s), bool)
+    y0, x0 = cy - s // 2, cx - s // 2
+    sy, sx = max(0, y0), max(0, x0)
+    blk = sil[sy:y0 + s, sx:x0 + s]
+    out[sy - y0:sy - y0 + blk.shape[0], sx - x0:sx - x0 + blk.shape[1]] = blk
+    return out
+
+
+def box(mask, n):
+    im = Image.fromarray((mask * 255).astype(np.uint8), 'L')
+    return np.array(im.resize((n, n), Image.BOX)) / 255.0
+
+
+def silhouette_icon(sil, n, paper=False):
+    s = sil.shape[0]
+    a = box(sil.astype(float), n)
+    edge = np.clip(box(ndi.binary_dilation(sil, iterations=max(1, s // n)).astype(float), n) * 1.3, 0, 1)
+    rgba = np.zeros((n, n, 4))
+    rgba[..., :3] = (1 - a[..., None]) + a[..., None] * 0.04
+    rgba[..., 3] = 1.0 if paper else np.maximum(a, edge * 0.9)
+    return Image.fromarray((rgba * 255).round().astype(np.uint8), 'RGBA')
+
+
+sil = head_silhouette(m_ink, m_fill)
+icons = {n: silhouette_icon(sil, n) for n in (16, 32, 48, 192)}
+icons[48].save(OUT.parent / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)],
+               append_images=[icons[16], icons[32]])
+icons[32].save(OUT / 'favicon-32.png', optimize=True)
+icons[192].save(OUT / 'favicon-192.png', optimize=True)
+# iOS fills transparency with black, so the home-screen icon sits on paper with some margin.
+touch = Image.new('RGBA', (180, 180), (255, 255, 255, 255))
+touch.alpha_composite(silhouette_icon(sil, 132), (24, 24))
+touch.convert('RGB').save(OUT / 'apple-touch-icon.png', optimize=True)
 m_img = Image.open(OUT / 'monkey.png')
-s = 256
-ico = Image.new('RGBA', (s, s), (0, 0, 0, 0))
-ImageDraw.Draw(ico).ellipse((0, 0, s - 1, s - 1), fill=(255, 255, 255, 255))
-mm = m_img.copy(); mm.thumbnail((int(s * 0.8), int(s * 0.8)), Image.LANCZOS)
-ico.alpha_composite(mm, ((s - mm.width) // 2, (s - mm.height) // 2))
-ico.resize((64, 64), Image.LANCZOS).save(OUT / 'favicon.png', optimize=True)
 
 # Share card.
 og = Image.new('RGBA', (1200, 630), (255, 255, 255, 255))
